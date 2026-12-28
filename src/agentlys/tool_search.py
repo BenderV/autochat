@@ -42,6 +42,27 @@ _STOP_WORDS = frozenset({
 
 
 _TOKEN_RE = re.compile(r"[^a-z0-9]+")
+_IDENTIFIER_RE = re.compile(r"[\w-]+")
+
+
+def _named_in(query: str, catalog: list[dict]) -> list[str]:
+    """Tools the query spells out, by full name or by method name.
+
+    The categories hint lists every deferred method, so a model often searches
+    for the exact name. A one-word method ("read", "answer") is also plain
+    English: it only counts when it is the whole query.
+    """
+    query = query.lower()
+    words = set(_IDENTIFIER_RE.findall(query))
+    named = []
+    for tool in catalog:
+        name = tool.get("name", "").lower()
+        method = name.split("__")[-1]
+        if name in words or (
+            method in words and ("_" in method or method == query.strip())
+        ):
+            named.append(tool["name"])
+    return named
 
 
 @lru_cache(maxsize=4096)
@@ -65,6 +86,8 @@ async def _default_search(
 
     Scores each tool by how many query keywords appear in its name,
     description, and argument names.  Returns the top matches (up to 5).
+    Tools the query names exactly come first and are all returned, even past
+    5: scoring alone ranks a long description above the tool asked for.
     No LLM call needed — fast, free, and reliable.
     """
     if not catalog:
@@ -96,7 +119,9 @@ async def _default_search(
 
     # Sort by score descending, take top 5
     scored.sort(key=lambda x: x[0], reverse=True)
-    matched = [name for _, name in scored[:5]]
+    matched = _named_in(query, catalog)
+    others = [name for _, name in scored if name not in matched]
+    matched += others[: max(0, 5 - len(matched))]
 
     logger.info("Tool search query=%r matched=%s", query, matched)
     return matched

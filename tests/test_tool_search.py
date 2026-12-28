@@ -449,6 +449,41 @@ async def test_max_5_results():
     assert len(result) <= 5
 
 
+@pytest.mark.asyncio
+async def test_named_tools_come_first_and_are_all_returned():
+    """A tool named in the query is never outscored by a longer description."""
+    wordy = "List the chart types, assets and documents of the semantic layer"
+    catalog = [
+        *({"name": f"NoiseTool-noise__noise_{i}", "description": wordy} for i in range(6)),
+        *REALISTIC_CATALOG,
+    ]
+
+    result = await _default_search(
+        "list_assets chart types documents semantic layer", catalog, None, ""
+    )
+    assert result[0] == "CatalogTool-catalog__list_assets"
+    assert len(result) == 5
+
+    names = [tool["name"] for tool in REALISTIC_CATALOG[:7]]
+    query = " ".join(name.split("__")[-1] for name in names)
+    assert await _default_search(query, catalog, None, "") == names
+
+    # A full registered name works too.
+    result = await _default_search(names[3], catalog, None, "")
+    assert result[0] == names[3]
+
+
+@pytest.mark.asyncio
+async def test_one_word_method_is_not_read_as_a_name_in_a_sentence():
+    catalog = [
+        {"name": "WorkspaceTool-workspace__read", "description": "Open an object."},
+        {"name": "MailTool-mail__send_mail", "description": "Send a mail to a person."},
+    ]
+    result = await _default_search("read then send a mail", catalog, None, "")
+    assert result[0] == "MailTool-mail__send_mail"
+    assert (await _default_search("read", catalog, None, ""))[0] == catalog[0]["name"]
+
+
 # ── Custom search function tests ─────────────────────────────────────────────
 
 
