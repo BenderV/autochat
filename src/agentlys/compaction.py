@@ -190,6 +190,10 @@ class TokenThresholdCompaction:
         if match:
             summary_text = match.group(1).strip()
 
+        if not summary_text.strip():
+            logger.warning("Compaction skipped: empty summary")
+            return
+
         # Preserve document attachments: their binary content can't be
         # captured by the text summary, so re-attach them after the summary.
         # The text history is compacted, but the model keeps direct access to

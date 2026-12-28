@@ -1022,6 +1022,17 @@ class TestCompactionFromPromptCache(unittest.TestCase):
         next_request.pop("max_tokens")
         self.assertEqual(summary_request, next_request)
 
+    def test_blank_summary_keeps_the_conversation(self):
+        for reply in ("<summary></summary>", "<summary> \n </summary>", "   "):
+            with self.subTest(reply=reply):
+                agent = self._agent()
+                history = list(agent.messages)
+                self._create(agent, _anthropic_reply(reply))
+
+                asyncio.run(agent.compaction.compact(agent))
+
+                self.assertEqual(agent.messages, history)
+
     def test_tool_call_instead_of_summary_keeps_the_conversation(self):
         agent = self._agent()
         history = list(agent.messages)
