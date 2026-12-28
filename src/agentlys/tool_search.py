@@ -49,20 +49,18 @@ def _named_in(query: str, catalog: list[dict]) -> list[str]:
     """Tools the query spells out, by full name or by method name.
 
     The categories hint lists every deferred method, so a model often searches
-    for the exact name. A one-word method ("read", "answer") is also plain
+    for the exact name. A one-word name ("read", "answer") is also plain
     English: it only counts when it is the whole query.
     """
-    query = query.lower()
-    words = set(_IDENTIFIER_RE.findall(query))
-    named = []
-    for tool in catalog:
-        name = tool.get("name", "").lower()
-        method = name.split("__")[-1]
-        if name in words or (
-            method in words and ("_" in method or method == query.strip())
-        ):
-            named.append(tool["name"])
-    return named
+    query = query.lower().strip()
+    words = {w for w in _IDENTIFIER_RE.findall(query) if "_" in w or w == query}
+    return [
+        tool["name"]
+        for tool in catalog
+        if not words.isdisjoint(
+            (tool["name"].lower(), tool["name"].lower().split("__")[-1])
+        )
+    ]
 
 
 @lru_cache(maxsize=4096)

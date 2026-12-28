@@ -474,9 +474,10 @@ async def test_named_tools_come_first_and_are_all_returned():
 
 
 @pytest.mark.asyncio
-async def test_one_word_method_is_not_read_as_a_name_in_a_sentence():
+@pytest.mark.parametrize("read", ["WorkspaceTool-workspace__read", "read"])
+async def test_one_word_name_is_not_read_as_a_name_in_a_sentence(read):
     catalog = [
-        {"name": "WorkspaceTool-workspace__read", "description": "Open an object."},
+        {"name": read, "description": "Open an object."},
         {"name": "MailTool-mail__send_mail", "description": "Send a mail to a person."},
     ]
     result = await _default_search("read then send a mail", catalog, None, "")
